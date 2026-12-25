@@ -395,6 +395,7 @@ function layout() {
   if (G.mode === "title") { if (w > 900) camera.setViewOffset(w, h, -w * 0.17, 0, w, h); else camera.setViewOffset(w, h, 0, h * 0.24, w, h); } else camera.clearViewOffset();
 }
 addEventListener("resize", layout);
+let camLift = 0;
 function cam(dt) {
   R.leafCut.value = 0;
   if (G.mode === "title") { const a = performance.now() / 16000 + 0.6; camera.position.set(36 + Math.cos(a) * 34, 25, 32 + Math.sin(a) * 36); camera.lookAt(37, 7, 32); return; }
@@ -402,7 +403,12 @@ function cam(dt) {
   if (G.mode === "end" || (G.mode === "card" && G.q === 4 && G.lit && G.time === 0)) { const a = performance.now() / 14000; camera.position.set(ISLET.x + Math.cos(a) * 17, 17, ISLET.z + Math.sin(a) * 17); camera.lookAt(ISLET.x, 9, ISLET.z); return; }
   const tg = V(P.p.x, P.p.y + 1.45 - P.step, P.p.z), cp = Math.cos(P.pitch), f = V(-Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp);
   if (P.first) { camera.position.copy(tg); camera.lookAt(tg.clone().add(f)); return; }
-  tg.y += 0.35; let d = 0; const max = innerWidth < innerHeight ? 7.6 : 6.6; for (; d < max; d += 0.15) { const q = tg.clone().addScaledVector(f, -d - 0.35), b = world.get(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z)); if (b !== AIR && b !== LEAF) break; }
+  tg.y += 0.35; const max = innerWidth < innerHeight ? 7.6 : 6.6;
+  const dir = (p) => f.set(-Math.sin(P.yaw) * Math.cos(p), Math.sin(p), -Math.cos(P.yaw) * Math.cos(p));
+  const room = (p) => { dir(p); let d = 0; for (; d < max; d += 0.15) { const x = tg.x - f.x * (d + 0.35), y = tg.y - f.y * (d + 0.35), z = tg.z - f.z * (d + 0.35), b = world.get(Math.floor(x), Math.floor(y), Math.floor(z)); if (b !== AIR && b !== LEAF) break; } return d; };
+  // 등 뒤가 막혀 화면이 벽으로 가득 차면 카메라를 위로 들어 내려다본다
+  let lift = 0; if (room(P.pitch) < 2.8) { let best = room(P.pitch) + 0.5; for (const l of [0.3, 0.6, 0.9]) { const q = Math.max(-1.42, P.pitch - l), r = room(q); if (r > best) { best = r; lift = P.pitch - q; } if (r >= 3.4) break; } }
+  camLift += (lift - camLift) * Math.min(1, dt * 7); const d = room(P.pitch - camLift);
   camD = d < camD ? d : camD + (d - camD) * Math.min(1, dt * 5); camera.position.copy(tg).addScaledVector(f, -camD); camera.lookAt(tg); R.leafCut.value = camD - 0.6;
 }
 function frame(now) {
