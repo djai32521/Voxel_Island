@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>복셀 섬 — 블록을 캐고 쌓아 등대를 밝히는 3D 섬 의뢰 게임</title>
+<meta name="description" content="사탕 타일 같은 블록으로 된 섬에서 나무와 돌을 캐고 쌓아 부두, 다리, 등대 의뢰를 해결하고 마지막 해일에서 마을을 지키는 3D 게임. 설치와 API 키 없이 PC와 모바일에서 바로 플레이.">
+<link rel="canonical" href="https://djai32521.github.io/Voxel_Island/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="복셀 섬 — 블록을 캐고 쌓아 등대를 밝히는 3D 섬 의뢰 게임">
+<meta property="og:description" content="부두를 고치고, 다리를 놓고, 등대를 밝히고, 해일을 막아 보세요. 의뢰 5개, 별조개 12개.">
+<meta property="og:url" content="https://djai32521.github.io/Voxel_Island/">
+<meta property="og:image" content="https://djai32521.github.io/Voxel_Island/og.png">
+<meta name="theme-color" content="#3b3568">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='38' width='84' height='54' rx='14' fill='%23f08a6c'/><rect x='8' y='22' width='84' height='34' rx='14' fill='%2352c7a3'/></svg>">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="cv" aria-label="3D island"></canvas>
+
+<header class="top">
+  <b class="brand" data-i18n="appName">복셀 섬</b>
+  <div class="tools">
+    <span id="demoBadge" class="badge" hidden>DEMO</span>
+    <button id="soundBtn" class="icon" aria-label="sound">🔊</button>
+    <button id="langBtn" aria-label="language">EN</button>
+    <button id="keyBtn" data-i18n="apiKey">API 키</button>
+    <button id="pauseBtn" class="icon" aria-label="pause" hidden>❚❚</button>
+  </div>
+</header>
+
+<div id="hud" hidden>
+  <section class="quest" id="quest">
+    <div class="qh"><b id="qTitle"></b><span id="qTime"></span></div>
+    <ul id="qList"></ul>
+    <div class="qf"><span id="qStars"></span><span id="qShell"></span></div>
+    <button id="stormBtn" class="primary sm" data-i18n="callStorm" hidden>준비 끝, 해일 맞이하기</button>
+  </section>
+  <section class="freebar" id="freebar" hidden>
+    <b id="bpName"></b>
+    <button id="bpBtn" class="primary sm" data-i18n="blueprints">설계도 고르기</button>
+    <button id="skyBtn" class="sm" data-i18n="skyBtn">시간 바꾸기</button>
+  </section>
+  <div id="arrow" class="arrow" hidden><i></i><span></span></div>
+  <div id="help" class="help" data-i18n="help"></div>
+  <div id="hotbar" class="hotbar"></div>
+  <div id="touch" hidden>
+    <div id="stick" class="stick"><i></i></div>
+    <div class="acts">
+      <button data-act="view" data-i18n="aView">시점</button>
+      <button data-act="dig" class="dig" data-i18n="aDig">캐기</button>
+      <button data-act="under" data-i18n="aUnder">발밑에</button>
+      <button data-act="put" class="put" data-i18n="aPut">앞에 놓기</button>
+      <button data-act="jump" class="jump" data-i18n="aJump">점프</button>
+    </div>
+  </div>
+</div>
+
+<section id="startScr" class="overlay">
+  <div class="panel start">
+    <h1 data-i18n="heroTitle"></h1>
+    <p data-i18n="heroSub"></p>
+    <ol class="route" id="route"></ol>
+    <div class="row">
+      <button id="startBtn" class="primary big" data-i18n="start">섬에 내리기</button>
+      <button id="contBtn" class="big" data-i18n="cont" hidden>이어서 하기</button>
+      <button id="freeBtn" class="big" data-i18n="free">자유롭게 짓기</button>
+    </div>
+    <p id="bestLine" class="best"></p>
+    <p class="how" id="howLine"></p>
+  </div>
+</section>
+
+<section id="cardScr" class="overlay" hidden><div class="panel" id="card"></div></section>
+
+<aside id="ad-slot" hidden></aside>
+<footer class="foot">
+  <span data-i18n="foot"></span>
+  <a href="https://github.com/djai32521/Voxel_Island" target="_blank" rel="noopener">GitHub</a>
+</footer>
+
+<dialog id="bpDlg">
+  <h3 data-i18n="bpTitle">무엇을 지을까요?</h3>
+  <div id="bpList" class="bplist"></div>
+  <label><span data-i18n="bpAsk">Gemini에게 새 설계도 부탁하기</span><input id="bpIn" maxlength="60" data-i18n-ph="bpPh"></label>
+  <p class="muted" id="bpNote"></p>
+  <div class="row end"><button id="bpClose" data-i18n="cancel">취소</button><button id="bpGo" class="primary" data-i18n="bpGo">설계도 받기</button></div>
+</dialog>
+
+<dialog id="keyDlg">
+  <form method="dialog">
+    <h3 data-i18n="keyTitle">Gemini API 키 설정</h3>
+    <p class="muted" data-i18n="keyHelp"></p>
+    <label>API Key<input id="keyIn" type="password" placeholder="AIza..." autocomplete="off"></label>
+    <label><span data-i18n="model">모델</span>
+      <select id="modelSel">
+        <option value="gemini-4-neon" data-i18n="mNeon">gemini-4-neon</option>
+        <option value="gemini-4-carbon" data-i18n="mCarbon">gemini-4-carbon</option>
+        <option value="gemini-helium" data-i18n="mHelium">gemini-helium</option>
+        <option value="custom" data-i18n="mCustom">직접 입력…</option>
+      </select>
+    </label>
+    <input id="modelIn" placeholder="gemini-…" hidden>
+    <div class="row end"><button value="cancel" data-i18n="cancel">취소</button><button id="keySave" value="ok" class="primary" data-i18n="save">저장</button></div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status"></div>
+<script src="i18n.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
